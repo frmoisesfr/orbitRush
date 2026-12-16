@@ -1,150 +1,133 @@
-<!DOCTYPE html>
-<html lang="en-us">
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | ORBIT RUSH</title>
-    <link rel="shortcut icon" href="TemplateData/favicon.ico">
-    <link rel="stylesheet" href="TemplateData/style.css">
-  </head>
-  <body>
-    <div id="unity-container" class="unity-desktop">
-      <div id="unity-fullscreen-container">
-        <canvas id="unity-canvas" width="1000" height="640" tabindex="-1"></canvas>
-        <div id="unity-loading-container">
-          <div id="unity-loading-bar">
-            <div id="unity-logo"></div>
-            <div id="unity-progress-bar-empty">
-              <div id="unity-progress-bar-full"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div id="unity-warning"> </div>
-      <div id="unity-footer">
-        <div id="unity-logo-title-footer"></div>
-        <div id="unity-fullscreen-button"></div>
-        <div id="unity-build-title">ORBIT RUSH</div>
-      </div>
-    </div>
-    <script>
-      let canvas = document.querySelector("#unity-canvas");
-      let fullscreenContainer = document.querySelector("#unity-fullscreen-container");
-
-      // Shows a temporary message banner/ribbon for a few seconds, or
-      // a permanent error message on top of the canvas if type=='error'.
-      // If type=='warning', a yellow highlight color is used.
-      // Modify or remove this function to customize the visually presented
-      // way that non-critical warnings and error messages are presented to the
-      // user.
-      function unityShowBanner(msg, type) {
-        var warningBanner = document.querySelector("#unity-warning");
-        function updateBannerVisibility() {
-          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#030817">
+  <title>ORBIT RUSH</title>
+  <link rel="icon" href="favicon.ico">
+  <style>
+    * { box-sizing:border-box }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#030817; color:white; font-family:system-ui,sans-serif }
+    main { position:fixed; inset:0; height:100%; height:100dvh; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+    canvas { display:block; width:100%; height:100%; outline:none; touch-action:none }
+    section { position:absolute; inset:0; display:grid; place-content:center; text-align:center;
+      background:radial-gradient(ellipse at 50% 130%,#2b83ac 0%,#0d2f54 28%,transparent 62%),radial-gradient(ellipse at 50% 40%,#0f274b,#030817 75%) }
+    section::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.5;
+      background:radial-gradient(circle,#fff 0 .7px,transparent 1px) 7px 22px/131px 97px,
+                 radial-gradient(circle,#80dcff 0 .8px,transparent 1.3px) 36px 20px/73px 173px }
+    article { position:relative; width:min(84vw,26rem) }
+    img { width:clamp(50px,21vmin,158px); display:block; margin:auto; filter:drop-shadow(0 6px 24px #47c9ff36) }
+    h1 { margin:.3em 0 .65em; font:bold italic clamp(22px,6vmin,48px)/1 Arial,sans-serif; letter-spacing:.075em }
+    h1 span { color:#78e9ff }
+    progress { width:80%; height:5px; background:#224464; border:none; display:block; margin:auto; border-radius:9px; overflow:hidden; accent-color:#7eefff }
+    progress::-webkit-progress-bar { background:#224464 }
+    progress::-webkit-progress-value { background:linear-gradient(90deg,#2c93ff,#85faff) }
+    progress::-moz-progress-bar { background:#85faff }
+    output { display:block; color:#98e9ff; margin:1em auto 0; font-size:clamp(12px,2.1vmin,15px); font-variant-numeric:tabular-nums }
+    p { margin:clamp(12px,5vmin,40px) auto 0; color:#c6e4f6; font-size:clamp(13px,2.5vmin,18px) }
+    button { background:#061629ce; border:1px solid #78e9ff80; border-radius:9px; color:#e7faff; cursor:pointer; padding:9px 14px }
+    button:hover,button:focus-visible { background:#154568; border-color:#78e9ff }
+    #expand { position:absolute; right:max(8px,env(safe-area-inset-right)); bottom:max(8px,env(safe-area-inset-bottom)); width:clamp(30px,5vmin,44px); aspect-ratio:1; padding:6px; opacity:.72 }
+    #expand:hover,#expand:focus-visible { opacity:1 }
+    #retry { margin-top:12px }
+    [hidden] { display:none!important }
+    @media(max-height:300px) { img { display:none } }
+  </style>
+</head>
+<body>
+  <main id="stage">
+    <canvas id="game" tabindex="0" aria-label="ORBIT RUSH"></canvas>
+    <section id="cover">
+      <article>
+        <img src="orbit.png" alt="">
+        <h1>ORBIT <span>RUSH</span></h1>
+        <progress value="0" max="1" aria-label="Progreso de carga"></progress>
+        <output>Cargando…</output>
+        <button id="retry" hidden>Volver a intentar</button>
+        <p>Juego desarrollado por frMoisesfr</p>
+      </article>
+    </section>
+    <button id="expand" hidden aria-label="Pantalla completa" title="Pantalla completa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
+      </svg>
+    </button>
+  </main>
+  <script>
+    const stage = document.querySelector("main");
+    const canvas = document.querySelector("canvas");
+    const cover = document.querySelector("section");
+    const bar = document.querySelector("progress");
+    const statusText = document.querySelector("output");
+    const expand = document.getElementById("expand");
+    const retry = document.getElementById("retry");
+    // The engine listens for pointerlockchange but does not handle rejected promises.
+    // A denied lock can be retried on the next click in the game.
+    if (canvas.requestPointerLock) {
+      const requestLock = canvas.requestPointerLock.bind(canvas);
+      canvas.requestPointerLock = async options => {
+        try { await requestLock(options); }
+        catch (error) {
+          if (!(error instanceof DOMException)) throw error;
+          console.warn("Captura del ratón no disponible", error.name);
         }
-        var div = document.createElement('div');
-        div.innerHTML = msg;
-        warningBanner.appendChild(div);
-        if (type == 'error') div.style = 'background: red; padding: 10px;';
-        else {
-          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
-          setTimeout(function() {
-            warningBanner.removeChild(div);
-            updateBannerVisibility();
-          }, 5000);
-        }
-        updateBannerVisibility();
-      }
-
-      var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/ORBIT RUSH WebGL 1.0.1.loader.js";
-      var config = {
-        arguments: [],
-        dataUrl: buildUrl + "/ORBIT RUSH WebGL 1.0.1.data.gz",
-        frameworkUrl: buildUrl + "/ORBIT RUSH WebGL 1.0.1.framework.js.gz",
-        codeUrl: buildUrl + "/ORBIT RUSH WebGL 1.0.1.wasm.gz",
-        streamingAssetsUrl: "StreamingAssets",
-
-        // If you have a custom web site structure, or want to place multiple Unity build instances on the same page,
-        // you can pass fullscreenElementID: "my-unity-fullscreen-container-id", in this configuration field to
-        // explicitly point to the element tree root that is displayed in fullscreen mode.
-        fullscreenElementID: "unity-fullscreen-container",
-
-        companyName: "DefaultCompany",
-        productName: "ORBIT RUSH",
-        productVersion: "1.0",
-        showBanner: unityShowBanner,
-        // errorHandler: function(err, url, line) {
-        //    alert("error " + err + " occurred at line " + line);
-        //    // Return 'true' if you handled this error and don't want Unity
-        //    // to process it further, 'false' otherwise.
-        //    return true;
-        // },
       };
-
-      // By default, Unity keeps WebGL canvas render target size matched with
-      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
-      // Set this to false if you want to decouple this synchronization from
-      // happening inside the engine, and you would instead like to size up
-      // the canvas DOM size and WebGL render target sizes yourself.
-      // config.matchWebGLToCanvasSize = false;
-
-      // If you would like all file writes inside Unity Application.persistentDataPath
-      // directory to automatically persist so that the contents are remembered when
-      // the user revisits the site the next time, uncomment the following line:
-      // config.autoSyncPersistentDataPath = true;
-      // This autosyncing is currently not the default behavior to avoid regressing
-      // existing user projects that might rely on the earlier manual
-      // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
-      // expected to change.
-
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        // Mobile device style: fill the whole browser client area with the game canvas:
-
-        var meta = document.createElement('meta');
-        meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-        document.getElementsByTagName('head')[0].appendChild(meta);
-        document.querySelector("#unity-container").className = "unity-mobile";
-        canvas.className = "unity-mobile";
-
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
-
-
-      } else {
-        // Desktop style: Render the game canvas container in a window that can be maximized to fullscreen:
-        fullscreenContainer.style.width = "1000px";
-        fullscreenContainer.style.height = "640px";
-      }
-
-
-      var script = document.createElement("script");
-      script.src = loaderUrl;
-      script.onload = () => {
-        const loadingContainer = document.querySelector("#unity-loading-container");
-        const progressBarFull = document.querySelector("#unity-progress-bar-full");
-
-        createUnityInstance(canvas, config, (progress) => {
-          if (progress < 1) {
-            loadingContainer.style.display = "block";
-            progressBarFull.style.width = 100 * progress + "%";
-          } else {
-            loadingContainer.style.display = "none";
-          }
-        }).then((unityInstance) => {
-                document.querySelector("#unity-fullscreen-button").onclick = () => {
-                  unityInstance.SetFullscreen(1);
-                };
-
-              }).catch((message) => {
-                alert(message);
-              });
-            };
-
-      document.body.appendChild(script);
-
-    </script>
-  </body>
+    }
+    retry.onclick = () => location.reload();
+    function fail(reason) {
+      console.error(reason);
+      cover.hidden = false;
+      expand.hidden = true;
+      bar.hidden = true;
+      statusText.textContent = location.protocol === "file:"
+        ? "Abre el juego desde un servidor HTTP o HTTPS."
+        : "No se pudo iniciar el juego. Comprueba tu conexión y que el navegador admita WebGL 2.";
+      retry.hidden = false;
+    }
+    function syncButton() {
+      const active = document.fullscreenElement === stage;
+      expand.title = active ? "Salir de pantalla completa" : "Pantalla completa";
+      expand.setAttribute("aria-label", expand.title);
+      expand.setAttribute("aria-pressed", String(active));
+    }
+    document.addEventListener("fullscreenchange", syncButton);
+    expand.onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await stage.requestFullscreen();
+      } catch (error) { console.warn(error); }
+      canvas.focus();
+    };
+    const config = {
+      arguments: [],
+      dataUrl: "Build/ORBIT RUSH WebGL 1.0.2.data.unityweb",
+      frameworkUrl: "Build/ORBIT RUSH WebGL 1.0.2.framework.js.unityweb",
+      codeUrl: "Build/ORBIT RUSH WebGL 1.0.2.wasm.unityweb",
+      companyName: "DefaultCompany",
+      productName: "ORBIT RUSH",
+      productVersion: "1.0",
+      streamingAssetsUrl: "StreamingAssets",
+      fullscreenElementID: "stage",
+      matchWebGLToCanvasSize: true,
+      showBanner: (message, type) => type === "error" ? fail(message) : console.warn(message)
+    };
+    const loader = document.createElement("script");
+    loader.src = "Build/ORBIT RUSH WebGL 1.0.2.loader.js";
+    loader.onerror = fail;
+    loader.onload = async () => {
+      try {
+        await createUnityInstance(canvas, config, fraction => {
+          bar.value = fraction;
+          statusText.textContent = fraction >= .99 ? "Preparando la salida…" : "Cargando · " + Math.floor(fraction*100) + " %";
+        });
+        if (!retry.hidden) return;
+        cover.hidden = true;
+        expand.hidden = !document.fullscreenEnabled;
+        canvas.focus();
+      } catch (error) { fail(error); }
+    };
+    document.body.appendChild(loader);
+  </script>
+</body>
 </html>
