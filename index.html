@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#030817">
   <title>ORBIT RUSH</title>
   <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="touch.css?v=103">
   <style>
     * { box-sizing:border-box }
     html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#030817; color:white; font-family:system-ui,sans-serif }
@@ -53,7 +54,30 @@
         <path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
       </svg>
     </button>
+    <div id="pad" hidden aria-label="Controles táctiles">
+      <div id="look" aria-label="Arrastra para girar la cámara"></div>
+      <div id="stick" aria-label="Mover"><div id="knob"></div></div>
+      <button id="jump" data-action="1" aria-label="Saltar">
+        <svg viewBox="0 0 32 32"><path d="M5 17 16 6l11 11M5 26l11-11 11 11"/></svg>SALTAR
+      </button>
+      <button id="dash" data-action="2" aria-label="Impulso">
+        <svg viewBox="0 0 32 32"><path d="m6 6 10 10L6 26M16 6l10 10-10 10"/></svg>Impulso
+      </button>
+      <button id="gravity" data-action="4" aria-label="Gravedad">
+        <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="8"/><ellipse cx="16" cy="16" rx="15" ry="5" transform="rotate(-32 16 16)"/></svg>Gravedad
+      </button>
+      <button id="slide" data-action="8" aria-label="Deslizar">
+        <svg viewBox="0 0 32 32"><path d="m6 9 10 10L26 9M6 25h20"/></svg>Deslizar
+      </button>
+      <button id="pauseTouch" data-action="16" aria-label="Pausa">
+        <svg viewBox="0 0 32 32"><path d="M11 8v16M21 8v16"/></svg>
+      </button>
+      <button id="again" data-action="32">Repetir</button>
+      <button id="checkpoint" data-action="64">Volver al control</button>
+      <div id="swipeHint">Desliza para girar</div>
+    </div>
   </main>
+  <script src="touch.js?v=103"></script>
   <script>
     const stage = document.querySelector("main");
     const canvas = document.querySelector("canvas");
@@ -101,9 +125,10 @@
     };
     const config = {
       arguments: [],
-      dataUrl: "Build/ORBIT RUSH WebGL 1.0.2.data.unityweb",
-      frameworkUrl: "Build/ORBIT RUSH WebGL 1.0.2.framework.js.unityweb",
-      codeUrl: "Build/ORBIT RUSH WebGL 1.0.2.wasm.unityweb",
+      devicePixelRatio: window.orbitTouch?.enabled ? Math.min(window.devicePixelRatio || 1, 1.5) : window.devicePixelRatio,
+      dataUrl: "Build/ORBIT RUSH WebGL 1.0.3.data.unityweb",
+      frameworkUrl: "Build/ORBIT RUSH WebGL 1.0.3.framework.js.unityweb",
+      codeUrl: "Build/ORBIT RUSH WebGL 1.0.3.wasm.unityweb",
       companyName: "DefaultCompany",
       productName: "ORBIT RUSH",
       productVersion: "1.0",
@@ -113,7 +138,7 @@
       showBanner: (message, type) => type === "error" ? fail(message) : console.warn(message)
     };
     const loader = document.createElement("script");
-    loader.src = "Build/ORBIT RUSH WebGL 1.0.2.loader.js";
+    loader.src = "Build/ORBIT RUSH WebGL 1.0.3.loader.js";
     loader.onerror = fail;
     loader.onload = async () => {
       try {
