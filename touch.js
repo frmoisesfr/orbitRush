@@ -6,6 +6,12 @@
   const hint = document.getElementById("swipeHint");
   const pointers = new Map();
   let mode = 0;
+  let drawRequest = 0, knobX = 0, knobY = 0;
+  function paintStick() {
+    drawRequest = 0;
+    knob.style.transform = "translate3d(" + knobX + "px," + knobY + "px,0)";
+    stick.classList.toggle("sprint", state.x * state.x + state.y * state.y >= .64);
+  }
   const state = window.orbitTouch = {
     enabled: navigator.maxTouchPoints > 0 && (matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent)),
     x: 0, y: 0, yaw: 0, pitch: 0, buttons: 0,
@@ -56,7 +62,11 @@
     canvas.addEventListener(type, e => {
       if (e.pointerId !== menuFinger) return;
       menuFinger = null;
-      mouse("mouseup", e, false);
+      // A cancelled gesture must release the UI without clicking the button.
+      if (type !== "pointerup") {
+        mouse("mousemove", {clientX:-50,clientY:-50}, true);
+        mouse("mouseup", {clientX:-50,clientY:-50}, false);
+      } else mouse("mouseup", e, false);
     });
   }
 
@@ -68,8 +78,9 @@
     const amount = Math.max(0, Math.min(1, (length - .13) / .87));
     state.x = dx * amount / (length || 1);
     state.y = -dy * amount / (length || 1);
-    knob.style.transform = "translate(" + dx * scale * contact.radius + "px," + dy * scale * contact.radius + "px)";
-    stick.classList.toggle("sprint", amount >= .8);
+    knobX = dx * scale * contact.radius;
+    knobY = dy * scale * contact.radius;
+    if (!drawRequest) drawRequest = requestAnimationFrame(paintStick);
   }
   function release(id) {
     const contact = pointers.get(id);
@@ -78,6 +89,8 @@
     contact.target.classList.remove("down");
     if (contact.target === stick) {
       state.x = state.y = 0;
+      if (drawRequest) cancelAnimationFrame(drawRequest);
+      drawRequest = 0;
       knob.style.transform = "";
       stick.classList.remove("sprint");
     }
@@ -102,19 +115,21 @@
       contact.y = r.top + r.height / 2;
       contact.radius = r.width * .33;
       moveStick(e.clientX, e.clientY, contact);
-    } else if (target !== look) state.buttons |= Number(target.dataset.action);
+    } else if (target === look) {
+      contact.speed = 155 / Math.max(1, Math.min(innerWidth, innerHeight));
+    } else state.buttons |= Number(target.dataset.action);
   });
   pad.addEventListener("pointermove", e => {
     const contact = pointers.get(e.pointerId);
     if (!contact) return;
     if (contact.target === stick) moveStick(e.clientX, e.clientY, contact);
     if (contact.target !== look) return;
-    const speed = 155 / Math.min(innerWidth, innerHeight);
+    const speed = contact.speed;
     state.yaw += (e.clientX - contact.x) * speed;
     state.pitch += (contact.y - e.clientY) * speed * .74;
     contact.x = e.clientX;
     contact.y = e.clientY;
-    hint.hidden = true;
+    if (!hint.hidden) hint.hidden = true;
   });
   for (const event of ["pointerup","pointercancel","lostpointercapture"])
     pad.addEventListener(event, e => release(e.pointerId));
