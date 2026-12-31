@@ -65,13 +65,15 @@
     dragging = true;
     acquire();
   });
-  window.addEventListener("pointerup", () => {
-    if (dragging && !locked() && !pending) hint.hidden = true;
+  window.addEventListener("pointerup", e => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const retry = dragging && !locked() && !pending;
     dragging = false;
+    if (retry) promptForClick(true);
   });
   window.addEventListener("pointercancel", resetMotion);
   window.addEventListener("mousemove", e => {
-    if (!playing || !document.hasFocus()) return;
+    if (!playing || !document.hasFocus() || e.sourceCapabilities?.firesTouchEvents) return;
     if (!locked() && !(dragging && (e.buttons & 1))) return;
     mouse.x += e.movementX;
     mouse.y += e.movementY;

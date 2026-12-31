@@ -5,7 +5,8 @@
   const look = document.getElementById("look");
   const hint = document.getElementById("swipeHint");
   const pointers = new Map();
-  let mode = 0;
+  let firstTouch = null;
+  let gameMode = 0, mode = 0;
   let drawRequest = 0, knobX = 0, knobY = 0;
   function paintStick() {
     drawRequest = 0;
@@ -16,6 +17,8 @@
     enabled: navigator.maxTouchPoints > 0 && (matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent)),
     x: 0, y: 0, yaw: 0, pitch: 0, buttons: 0,
     setMode(next) {
+      gameMode = next;
+      if (!state.enabled) next = 0;
       if (mode === next) return;
       reset();
       mode = next;
@@ -24,17 +27,16 @@
       document.getElementById("stage").classList.toggle("using-pad", mode !== 0);
     }
   };
-  // Hybrid devices retain the mouse until the first real touch.
-  document.addEventListener("pointerdown", e => {
-    if (e.pointerType === "touch") state.enabled = true;
-  }, true);
-
   // Keep the browser's native TouchEvents out of the engine's synchronous
   // WebAssembly input callbacks. Menus use one pointer, including slider drags.
   const canvas = document.getElementById("game");
   for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
     window.addEventListener(type, e => {
       if (e.target !== canvas && !pad.contains(e.target)) return;
+      if (type === "touchstart" && firstTouch !== null) {
+        const finger = e.changedTouches[0];
+        if (finger) startControl(firstTouch, finger.clientX, finger.clientY);
+      }
       e.stopImmediatePropagation();
       if (e.cancelable) e.preventDefault();
     }, {capture:true, passive:false});
@@ -83,6 +85,7 @@
     if (!drawRequest) drawRequest = requestAnimationFrame(paintStick);
   }
   function release(id) {
+    if (id === firstTouch) firstTouch = null;
     const contact = pointers.get(id);
     if (!contact) return;
     pointers.delete(id);
@@ -97,29 +100,65 @@
     if (pad.hasPointerCapture(id)) pad.releasePointerCapture(id);
   }
   function reset() {
+    firstTouch = null;
     for (const id of pointers.keys()) release(id);
     state.buttons = state.yaw = state.pitch = state.x = state.y = 0;
   }
-  pad.addEventListener("pointerdown", e => {
-    if (e.button !== 0 || !mode) return;
+  // Only an intentional press changes devices. Hover, synthetic menu clicks and
+  // mouse events during a multi-touch gesture must not steal the controls.
+  document.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || (e.target !== canvas && !pad.contains(e.target))) return;
+    if (e.pointerType === "mouse") {
+      if (state.enabled && !pointers.size && menuFinger === null && !e.sourceCapabilities?.firesTouchEvents) {
+        state.enabled = false;
+        state.setMode(gameMode);
+        canvas.focus({preventScroll:true});
+      }
+      return;
+    }
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    const switchingFromLock = document.pointerLockElement === canvas;
+    if (!state.enabled) {
+      window.orbitMouse?.setPlaying(false);
+      state.enabled = true;
+      state.setMode(gameMode);
+    }
+    if (!mode) return;
     e.preventDefault();
-    const target = e.target.closest("button,#stick,#look");
-    if (!target || target.classList.contains("down")) return;
-    const contact = {target, x:e.clientX, y:e.clientY};
-    pad.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, contact);
+    // Chrome reports the locked mouse position on the first pointerdown. Only
+    // touchstart has the real finger position, even for a tap on a button.
+    if (switchingFromLock) {
+      firstTouch = e.pointerId;
+      return;
+    }
+    startControl(e.pointerId, e.clientX, e.clientY, e.target);
+  }, true);
+  function startControl(id, x, y, hit) {
+    if (id === firstTouch) firstTouch = null;
+    if (!hit || hit === canvas) hit = document.elementFromPoint(x, y);
+    const target = hit?.closest("button,#stick,#look");
+    if (!target || !pad.contains(target) || target.classList.contains("down")) return;
+    const contact = {target, x, y};
+    // Exiting pointer lock is asynchronous. During that transition the original
+    // element retains implicit touch capture. Document listeners handle both.
+    if (!document.pointerLockElement) pad.setPointerCapture(id);
+    pointers.set(id, contact);
     target.classList.add("down");
     if (target === stick) {
       const r = stick.getBoundingClientRect();
       contact.x = r.left + r.width / 2;
       contact.y = r.top + r.height / 2;
       contact.radius = r.width * .33;
-      moveStick(e.clientX, e.clientY, contact);
+      moveStick(x, y, contact);
     } else if (target === look) {
       contact.speed = 155 / Math.max(1, Math.min(innerWidth, innerHeight));
     } else state.buttons |= Number(target.dataset.action);
-  });
-  pad.addEventListener("pointermove", e => {
+  }
+  document.addEventListener("pointermove", e => {
+    if (firstTouch === e.pointerId) {
+      // Pen and pointer-only browsers may not send a touchstart.
+      startControl(e.pointerId, e.clientX - e.movementX, e.clientY - e.movementY);
+    }
     const contact = pointers.get(e.pointerId);
     if (!contact) return;
     if (contact.target === stick) moveStick(e.clientX, e.clientY, contact);
@@ -130,9 +169,9 @@
     contact.x = e.clientX;
     contact.y = e.clientY;
     if (!hint.hidden) hint.hidden = true;
-  });
+  }, true);
   for (const event of ["pointerup","pointercancel","lostpointercapture"])
-    pad.addEventListener(event, e => release(e.pointerId));
+    document.addEventListener(event, e => release(e.pointerId), true);
   pad.addEventListener("contextmenu", e => e.preventDefault());
 
   window.addEventListener("blur", reset);
